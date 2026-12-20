@@ -9,7 +9,6 @@ popularity. Prior to deployment itself, we will use ONNX tools to compile and op
 our model. And AWS SAM (Serverless Application Model) for deployment configuration and execution.
 
 **Learning Plan**
-
 1. GitHub Actions workflows
 2. CI/CD pipelines for Python applications
 3. ONNX format and runtime
@@ -17,7 +16,6 @@ our model. And AWS SAM (Serverless Application Model) for deployment configurati
 5. AWS SAM for model deployment
 
 **Necessary software**
-
 - AWS account
 - [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)
 - GitHub Account

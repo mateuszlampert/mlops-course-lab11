@@ -69,6 +69,7 @@ This lab covers deployment of ML models for inference. Models are optimized for
 inference with tools like ONNX, and deployment processes are automated with CI/CD
 pipelines. This results in efficient and reliable model updates.
 
+
 ### Why do we need CI/CD in ML?
 
 > Continuous Delivery for Machine Learning (CD4ML)
@@ -117,8 +118,8 @@ To get familiar with the GitHub Actions UI before we start the graded exercises,
 1. Create `.github/workflows` directory. All workflows are defined there.
 2. Create file `hello_world.yaml` there.
 3. Write workflow that:
-   - runs on `ubuntu-latest` image
-   - prints `Hello world!` using `echo` command
+    - runs on `ubuntu-latest` image
+    - prints `Hello world!` using `echo` command
 
 ```yaml
 name: Hello World workflow
@@ -193,7 +194,8 @@ name: My Workflow on push
 
 on: push
 
-jobs: ...
+jobs:
+  ...
 ```
 
 ```yaml
@@ -209,7 +211,8 @@ on:
       - master
       - develop
 
-jobs: ...
+jobs:
+  ...
 ```
 
 ---
@@ -223,7 +226,6 @@ The lab ships ready-made application code, helper scripts, infrastructure templa
 `git clone` the course repository and work directly in `lab11/`. The workflow file you will create lives at the repository root (`.github/workflows/ci_cd_workflow.yaml`) and uses `working-directory: lab11` so all commands run inside the lab folder.
 
 1. **Project sync.** From `lab11/`:
-
    ```bash
    cd lab11
    uv sync --group integration
@@ -232,53 +234,41 @@ The lab ships ready-made application code, helper scripts, infrastructure templa
 2. **Inspect the shipped code.** Skim these files so you know what the workflow you author will be wiring up:
 
    ##### 2.1 `lab11/sentiment_app/app.py`
-
    FastAPI app exposing `POST /predict`. The `ZeroShotSentimentClassifier` class loads an ONNX session and a `tokenizers.Tokenizer`, runs NLI entailment for each candidate label (`"This text expresses {label} sentiment."`), and returns the argmax label. Default labels: `["positive", "negative", "neutral"]`. The Mangum handler at the bottom is the Lambda entrypoint.
-
    > **Model loading via `lifespan`.** The ONNX session is built inside an `@asynccontextmanager` passed to `FastAPI(lifespan=...)` and attached to `app.state.classifier`. Loaded once before the server accepts requests, shared across all requests, released on shutdown. See [FastAPI - Lifespan Events](https://fastapi.tiangolo.com/advanced/events/#lifespan). On Lambda, Mangum is constructed with `lifespan="on"` so startup runs in the init phase, not on the first request.
-
+   
    ##### 2.2 `lab11/sentiment_app/models.py`
-
    Pydantic request/response schemas (`SentimentRequest`, `SentimentResponse`). Kept separate from `app.py` so tests can import the schemas without pulling `onnxruntime`.
 
+
    ##### 2.3 `lab11/src/scripts/settings.py`
-
    Pydantic `Settings` centralizing the HF model id (`MoritzLaurer/deberta-v3-base-zeroshot-v2.0`), local model paths, and default labels.
-
+   
    ##### 2.4 `lab11/tests/test_app.py`
-
    Unit tests using mocked ONNX runtime; verifies request/response Pydantic shapes and the argmax label-pick logic.
 
    ##### 2.5 `lab11/pyproject.toml`
-
    Dependency groups (`integration`, `deployment`, `inference`); the `inference` group stays lightweight (no `transformers`, no `torch`) so the Lambda image is small.
-
-   ##### 2.6 lab11/Dockerfile.dev`and`lab11/Dockerfile`
-
+   
+   ##### 2.6 lab11/Dockerfile.dev` and `lab11/Dockerfile`
    Dev image runs uvicorn locally; production image uses the AWS Lambda Runtime Interface Client (`awslambdaric`) with `sentiment_app.app.handler`.
 
 3. **Run ruff locally.** The shipped `app.py` ships with five auto-fixable formatting/import issues so you see ruff in action:
-
    ```bash
    uv run ruff check .
    ```
-
    You should see 5 issues. Auto-fix and confirm clean:
-
    ```bash
    uv run ruff format .
    uv run ruff check . --fix
    uv run ruff check .
    ```
-
    Commit and push the formatting fixes (every later workflow run also needs a fresh push to pick up changes).
 
 4. **Run the test suite.**
-
    ```bash
    uv run pytest tests/ -v
    ```
-
    All 4 tests pass.
 
 5. **Configure AWS CLI.** Use AWS Academy Learner Lab credentials (with `AWS_SESSION_TOKEN`) or a personal account. Verify with `aws sts get-caller-identity`.
@@ -286,7 +276,6 @@ The lab ships ready-made application code, helper scripts, infrastructure templa
 6. **Configure GitHub Actions secrets.** In your repository, go to `Settings` -> `Secrets and variables` -> `Actions` -> **`Repository secrets`** tab (not `Environment secrets`) and add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and (Academy only) `AWS_SESSION_TOKEN`. The workflow references them as `${{ secrets.X }}` without an `environment:` block, so they must live at the repository level.
 
 7. **Create the ECR repository.** This is where the workflow will push the Lambda image:
-
    ```bash
    aws ecr create-repository --repository-name sentiment-app-onnx --region us-east-1
    ```
@@ -318,35 +307,35 @@ on: workflow_dispatch
 
 # given: workflow-level env vars (see "Workflow contexts" below)
 env:
-  AWS_REGION: # your region (e.g. us-east-1)
-  ECR_REPOSITORY: sentiment-app-onnx # must match the repository created in Exercise 1
+ AWS_REGION: # your region (e.g. us-east-1)
+ ECR_REPOSITORY: sentiment-app-onnx  # must match the repository created in Exercise 1
 
 defaults:
-  run:
-    working-directory: lab11
+ run:
+   working-directory: lab11
 
 jobs:
-  integration:
-    name: checks_and_tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code repo
-        # given: checks out your repository code so the workflow can access it
-        uses: actions/checkout@v4
+ integration:
+   name: checks_and_tests
+   runs-on: ubuntu-latest
+   steps:
+     - name: Checkout code repo
+       # given: checks out your repository code so the workflow can access it
+       uses: actions/checkout@v4
 
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v7
+     - name: Setup uv
+       uses: astral-sh/setup-uv@v7
 
-      - name: Install dependencies
-        # TODO: sync ONLY the `integration` group dependencies
-        run: ...
+     - name: Install dependencies
+       # TODO: sync ONLY the `integration` group dependencies
+       run: ...
 
-      # TODO: add steps for 'ruff check' and 'pytest tests/'
+     # TODO: add steps for 'ruff check' and 'pytest tests/'
 ```
 
-> **Note on repo layout.** `working-directory: lab11` assumes the course-repo structure (workflow at repo root, lab code under `lab11/`). If you copied only the lab files into a flat private repo (everything at the root, no `lab11/` subfolder), remove the entire `defaults:` block - otherwise every step fails with `No such file or directory ... /lab11`. Adjust to match wherever your `pyproject.toml`, `Dockerfile`, `tests/`, `scripts/`, `src/`, `sentiment_app/`, and `sam-template.yaml` actually live.
+   > **Note on repo layout.** `working-directory: lab11` assumes the course-repo structure (workflow at repo root, lab code under `lab11/`). If you copied only the lab files into a flat private repo (everything at the root, no `lab11/` subfolder), remove the entire `defaults:` block - otherwise every step fails with `No such file or directory ... /lab11`. Adjust to match wherever your `pyproject.toml`, `Dockerfile`, `tests/`, `scripts/`, `src/`, `sentiment_app/`, and `sam-template.yaml` actually live.
 
-> **Note on action pinning:** `uses: actions/checkout@v4` and `uses: astral-sh/setup-uv@v7` use floating major-version tags. This is acceptable for this lab. Production pipelines should pin to a full commit SHA to make builds reproducible and protect against tag movement.
+   > **Note on action pinning:** `uses: actions/checkout@v4` and `uses: astral-sh/setup-uv@v7` use floating major-version tags. This is acceptable for this lab. Production pipelines should pin to a full commit SHA to make builds reproducible and protect against tag movement.
 
 2. **Workflow contexts.** GitHub Actions exposes several "contexts" - dynamic values you can reference with `${{ ... }}`. Three of them are useful in this workflow. Add the `Show run info` and `Show region` example steps to the `integration` job, place them _above_ the `Checkout code repo` step, so the run logs print the commit SHA and the configured region before any work starts.
 
@@ -486,62 +475,62 @@ CMD ["sentiment_app.app.handler"]
 
 ```yaml
 deployment:
-  name: deploy_to_lambda
-  runs-on: ubuntu-latest
-  needs: integration
-  steps:
+ name: deploy_to_lambda
+ runs-on: ubuntu-latest
+ needs: integration
+ steps:
     # Pulls your repo onto the runner so later steps see `pyproject.toml`, `Dockerfile`, scripts.
-    - name: Checkout code repo
-      uses: actions/checkout@v4
+   - name: Checkout code repo
+     uses: actions/checkout@v4
 
-      # Reads the secrets you saved in step 6 of Exercise 1 and exports them as env vars so every later AWS call (`aws ...`, `docker push` to ECR, `sam deploy`) is authenticated.
-    - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v4
-      with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-        aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }} # remove this line for personal accounts
-        aws-region: ${{ env.AWS_REGION }}
+    # Reads the secrets you saved in step 6 of Exercise 1 and exports them as env vars so every later AWS call (`aws ...`, `docker push` to ECR, `sam deploy`) is authenticated.
+   - name: Configure AWS credentials
+     uses: aws-actions/configure-aws-credentials@v4
+     with:
+       aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+       aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+       aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }} # remove this line for personal accounts
+       aws-region: ${{ env.AWS_REGION }}
 
-      # Installs the `uv` binary on the runner (runners are blank Ubuntu by default).
-    - name: Setup uv
-      uses: astral-sh/setup-uv@v7
+    # Installs the `uv` binary on the runner (runners are blank Ubuntu by default).
+   - name: Setup uv
+     uses: astral-sh/setup-uv@v7
 
-      # pulls `transformers`, `torch`, `onnx`, `huggingface_hub` (heavy, only needed for the build phase, not for the Lambda image).
-    - name: Install deployment dependencies
-      # TODO: sync ONLY the `deployment` group dependencies
+    # pulls `transformers`, `torch`, `onnx`, `huggingface_hub` (heavy, only needed for the build phase, not for the Lambda image).
+   - name: Install deployment dependencies
+     # TODO: sync ONLY the `deployment` group dependencies
 
-      # Runs `prepare_model_from_hf.py`, downloads the HF weights into `model/zeroshot/`.
-    - name: Prepare model from HuggingFace Hub
-      run: uv run python -m src.scripts.prepare_model_from_hf
+    # Runs `prepare_model_from_hf.py`, downloads the HF weights into `model/zeroshot/`.
+   - name: Prepare model from HuggingFace Hub
+     run: uv run python -m src.scripts.prepare_model_from_hf
 
-      # Runs `export_zeroshot_to_onnx.py`, converts the model to `model/onnx/zeroshot.onnx` and copies the fast tokenizer next to it.
-      # `Dockerfile` will these files `COPY` into the Lambda image.
-    - name: Export model to ONNX
-      run: uv run python -m src.scripts.export_zeroshot_to_onnx
+    # Runs `export_zeroshot_to_onnx.py`, converts the model to `model/onnx/zeroshot.onnx` and copies the fast tokenizer next to it.
+    # `Dockerfile` will these files `COPY` into the Lambda image.
+   - name: Export model to ONNX
+     run: uv run python -m src.scripts.export_zeroshot_to_onnx
 
-      # `aws-actions/amazon-ecr-login@v2` does `docker login` for your private ECR registry. `
-      # id: login-ecr` lets later steps reference its output (`steps.login-ecr.outputs.registry`).
-    - name: Login to ECR
-      id: login-ecr
-      uses: aws-actions/amazon-ecr-login@v2
-      with:
-        mask-password: "true"
+    # `aws-actions/amazon-ecr-login@v2` does `docker login` for your private ECR registry. `
+    # id: login-ecr` lets later steps reference its output (`steps.login-ecr.outputs.registry`).
+   - name: Login to ECR
+     id: login-ecr
+     uses: aws-actions/amazon-ecr-login@v2
+     with:
+       mask-password: 'true'
 
-      # The `env:` block defines variables used inside `run:`:
-      # `REGISTRY` (ECR host from the login step),
-      # `REPOSITORY` (the workflow-level `ECR_REPOSITORY`),
-      # `IMAGE_TAG` (`github.sha`, so each commit gets its own immutable tag).
-      # `docker build` then `docker tag` then `docker push` ships the image to ECR.
-    - name: Build and Push Docker image
-      env:
-        REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-        REPOSITORY: ${{ env.ECR_REPOSITORY }}
-        IMAGE_TAG: ${{ github.sha }}
-      run: |
-        docker build -t $REPOSITORY:$IMAGE_TAG .
-        docker tag $REPOSITORY:$IMAGE_TAG $REGISTRY/$REPOSITORY:$IMAGE_TAG
-        docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
+    # The `env:` block defines variables used inside `run:`:
+    # `REGISTRY` (ECR host from the login step),
+    # `REPOSITORY` (the workflow-level `ECR_REPOSITORY`),
+    # `IMAGE_TAG` (`github.sha`, so each commit gets its own immutable tag).
+    # `docker build` then `docker tag` then `docker push` ships the image to ECR.
+   - name: Build and Push Docker image
+     env:
+       REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+       REPOSITORY: ${{ env.ECR_REPOSITORY }}
+       IMAGE_TAG: ${{ github.sha }}
+     run: |
+       docker build -t $REPOSITORY:$IMAGE_TAG .
+       docker tag $REPOSITORY:$IMAGE_TAG $REGISTRY/$REPOSITORY:$IMAGE_TAG
+       docker push $REGISTRY/$REPOSITORY:$IMAGE_TAG
 ```
 
 5. **Verify.** Trigger the workflow. The `deployment` job should reach the end of the `Build and Push Docker image` step without error. In the AWS Console:
@@ -563,7 +552,7 @@ You will append the final steps to the `deployment` job: rollback recovery, role
 1. **Read `lab11/sam-template.yaml`.** Defines the Lambda function and HTTP API. `MemorySize: 2048` gives the runtime headroom for the ONNX session; `Timeout: 60` covers cold-start model loading (image pull + onnxruntime session init for the ~700 MB `deberta-v3-base-zeroshot-v2.0` ONNX file typically takes 20-40 s).
 
    ```yaml
-   AWSTemplateFormatVersion: "2010-09-09"
+   AWSTemplateFormatVersion: '2010-09-09'
    Transform: AWS::Serverless-2016-10-31
 
    Parameters:
@@ -636,7 +625,6 @@ You will append the final steps to the `deployment` job: rollback recovery, role
    > **Personal account note:** create your own IAM role for Lambda (with `AWSLambdaBasicExecutionRole` plus any custom policies you need) and set `ROLE_NAME` in the workflow `env:` block to your role name, or hardcode the ARN directly.
 
    > **Verify your role name first.** Most Academy environments expose `LabRole`, but some use `voclabs` or a different name. Confirm before relying on the default:
-   >
    > ```bash
    > aws iam list-roles --query 'Roles[?contains(RoleName, `Lab`)].RoleName' --output text
    > ```
@@ -700,25 +688,23 @@ You will append the final steps to the `deployment` job: rollback recovery, role
    ```
 
 6. **Verify.** Trigger the workflow and wait for the `deployment` job to finish.
-   - The `Deploy with AWS SAM` step prints the stack outputs at the end, including `ApiUrl`. Copy it.
+    - The `Deploy with AWS SAM` step prints the stack outputs at the end, including `ApiUrl`. Copy it.
 
-   - Send a request:
-
+    - Send a request:
    ```bash
    curl -X POST <YOUR_API_URL> \
      -H "Content-Type: application/json" \
      -d '{"text": "MLOps is amazing!"}'
    ```
-
+       
    - The response should be one of the default labels:
+       ```json
+       {"label": "positive"}
+       ```
 
-     ```json
-     { "label": "positive" }
-     ```
+       > **Note on cold start:** First request after deploy may take 30-60 seconds while Lambda pulls the image and loads the ONNX model. If your first curl times out, retry once or twice. Subsequent requests within ~5 minutes will be fast (warm container).
 
-     > **Note on cold start:** First request after deploy may take 30-60 seconds while Lambda pulls the image and loads the ONNX model. If your first curl times out, retry once or twice. Subsequent requests within ~5 minutes will be fast (warm container).
-
-   - Capture a screenshot of the green workflow run and the successful curl output. Both are required for grading.
+    - Capture a screenshot of the green workflow run and the successful curl output. Both are required for grading.
 
 ## Grading [10 points]
 
